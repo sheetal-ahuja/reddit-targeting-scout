@@ -45,7 +45,33 @@ class RedditScout {
    *   title, score, author, num_comments, created_utc, permalink, subreddit, selftext
    */
   async fetchSubredditPosts(subreddit, options = {}) {
-    throw new Error('Not implemented: fetchSubredditPosts');
+    const { sort = 'hot', limit = 25 } = options;
+    const url = `https://www.reddit.com/r/${subreddit}/${sort}.json?limit=${limit}`;
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'RedditScout/1.0',
+          Accept: 'application/json',
+        },
+      });
+
+      const data = await response.json();
+      const posts = data?.data?.children || [];
+
+      return posts.map((item) => ({
+        title: item.data.title,
+        score: item.data.score,
+        author: item.data.author,
+        num_comments: item.data.num_comments,
+        created_utc: item.data.created_utc,
+        permalink: item.data.permalink,
+        subreddit: item.data.subreddit,
+        selftext: item.data.selftext,
+      }));
+    } catch (error) {
+      return [];
+    }
   }
 
   /**
@@ -59,7 +85,34 @@ class RedditScout {
    * @returns {Promise<Object[]>} Array of post objects (same shape as fetchSubredditPosts)
    */
   async searchPosts(query, options = {}) {
-    throw new Error('Not implemented: searchPosts');
+    const { sort = 'relevance', time = 'week', limit = 25 } = options;
+    const encodedQuery = encodeURIComponent(query);
+    const url = `https://www.reddit.com/search.json?q=${encodedQuery}&sort=${sort}&t=${time}&limit=${limit}`;
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'RedditScout/1.0',
+          Accept: 'application/json',
+        },
+      });
+
+      const data = await response.json();
+      const posts = data?.data?.children || [];
+
+      return posts.map((item) => ({
+        title: item.data.title,
+        score: item.data.score,
+        author: item.data.author,
+        num_comments: item.data.num_comments,
+        created_utc: item.data.created_utc,
+        permalink: item.data.permalink,
+        subreddit: item.data.subreddit,
+        selftext: item.data.selftext,
+      }));
+    } catch (error) {
+      return [];
+    }
   }
 
   /**
@@ -72,7 +125,20 @@ class RedditScout {
    * @returns {number} Relevance score from 0 to 100
    */
   scorePost(post) {
-    throw new Error('Not implemented: scorePost');
+    const keywords = this.config?.keywords || [];
+
+    const text = ((post.title || "") + " " + (post.selftext || "")).toLowerCase();
+
+    const keywordMatch = keywords.some(k =>
+      text.includes(k.toLowerCase())
+    ) ? 1 : 0;
+
+    const score =
+      (post.score * 0.4) +
+      (post.num_comments * 0.3) +
+      (keywordMatch * 30);
+
+    return Math.max(0, Math.min(100, score));
   }
 
   /**
@@ -94,7 +160,44 @@ class RedditScout {
    *   }
    */
   async generateReport() {
-    throw new Error('Not implemented: generateReport');
+    const { subreddits, keywords } = this.config;
+  
+    let allPosts = [];
+  
+    for (const sub of subreddits) {
+      const posts = await this.fetchSubredditPosts(sub);
+      allPosts = allPosts.concat(posts);
+    }
+  
+    for (const keyword of keywords) {
+      const posts = await this.searchPosts(keyword);
+      allPosts = allPosts.concat(posts);
+    }
+  
+    // Deduplicate
+    const unique = {};
+    allPosts.forEach(p => {
+      unique[p.permalink] = p;
+    });
+  
+    const finalPosts = Object.values(unique);
+  
+    // Score
+    const scored = finalPosts.map(p => ({
+      ...p,
+      relevanceScore: this.scorePost(p)
+    }));
+  
+    // Sort
+    scored.sort((a, b) => b.relevanceScore - a.relevanceScore);
+  
+    return {
+      subreddits,
+      keywords,
+      posts: scored,
+      totalPosts: scored.length,
+      generatedAt: new Date().toISOString()
+    };
   }
 }
 
