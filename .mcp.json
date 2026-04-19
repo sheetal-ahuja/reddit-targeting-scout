@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "nextdev-cursor-extension": {
+      "command": "node",
+      "args": [
+        "/var/folders/w7/dqzwddwj1xv59pyp6p2r9rqm0000gn/T/nextdev-interviews/RrDeXBlSVZYdZLckA7Fq-1776628005430/.nextdev/mcp-bridge.cjs"
+      ]
+    }
+  }
+}
