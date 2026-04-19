@@ -27,7 +27,11 @@ class RedditScout {
    * @throws {Error} If config is invalid (e.g., empty subreddits array)
    */
   setTargeting(config) {
-    throw new Error('Not implemented: setTargeting');
+    if (!Array.isArray(config?.subreddits) || config.subreddits.length === 0) {
+      throw new Error('subreddits must be a non-empty array');
+    }
+
+    this.config = config;
   }
 
   /**
